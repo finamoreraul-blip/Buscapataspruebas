@@ -243,9 +243,25 @@ header{background:#111;color:#fff;padding:14px 20px;display:flex;justify-content
 
 <script>
 // =========================================================
-// CONFIGURACIÓN DEL SPONSOR OFICIAL (EDITAR SOLO ACÁ)
+// CONFIGURACIÓN SUPABASE + RESPALDO SHEET
 // =========================================================
-const SPONSOR = {
+const SUPABASE_URL = 'https://ewfioceitncrkhrwowbz.supabase.co/rest/v1';
+const SUPABASE_KEY = 'sb_publishable_JXKdUBTntmxuViMVRMi9MQ_IqDIF_iW';
+const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbwkSukpwgNRgEvkDwbCB-k3KBsRevo7KMZDxaV9KeXrTyvHBq1tad5Sou5iKRB4AHGNRg/exec';
+
+function sbHeaders(extra = {}) {
+  return {
+    'apikey': SUPABASE_KEY,
+    'Authorization': 'Bearer ' + SUPABASE_KEY,
+    'Content-Type': 'application/json',
+    ...extra
+  };
+}
+
+// =========================================================
+// CONFIGURACIÓN DEL SPONSOR OFICIAL (RESPALDO + SUPABASE)
+// =========================================================
+let SPONSOR = {
   activo: true,
   nombre: "Clu.style - Chapitas Personalizadas",
   descripcion: "Una chapita con teléfono lo trae de vuelta en minutos. Pedí la tuya personalizada.",
@@ -257,13 +273,16 @@ const SPONSOR = {
   facebook: "https://www.facebook.com/share/1EB7dhAZi2/"
 };
 
-function iniciarSponsor() {
+function aplicarSponsorUI() {
   const sec = document.getElementById('sponsorSection');
   if (!SPONSOR.activo) {
     if (sec) sec.style.display = 'none';
     document.querySelectorAll('.sponsor-mini-box').forEach(el => el.style.display = 'none');
     return;
   }
+  if (sec) sec.style.display = 'block';
+  document.querySelectorAll('.sponsor-mini-box').forEach(el => el.style.display = 'flex');
+
   document.getElementById('spNombre').innerText = SPONSOR.nombre;
   document.getElementById('spDesc').innerText = SPONSOR.descripcion;
   document.getElementById('spLogo').src = SPONSOR.logo;
@@ -285,6 +304,7 @@ function iniciarSponsor() {
 
   if (SPONSOR.whatsapp) {
     const urlWsp = `https://wa.me/${SPONSOR.whatsapp}?text=${encodeURIComponent(SPONSOR.mensajeWsp)}`;
+    btnWsp.style.display = 'inline-flex';
     btnWsp.href = urlWsp;
     if (miniWsp) miniWsp.href = urlWsp;
     if (graciasWsp) graciasWsp.href = urlWsp;
@@ -292,16 +312,23 @@ function iniciarSponsor() {
     btnWsp.style.display = 'none';
   }
 
-  if (SPONSOR.instagram) btnIg.href = SPONSOR.instagram;
-  else btnIg.style.display = 'none';
+  if (SPONSOR.instagram) {
+    btnIg.style.display = 'inline-flex';
+    btnIg.href = SPONSOR.instagram;
+  } else {
+    btnIg.style.display = 'none';
+  }
 
-  if (SPONSOR.facebook) btnFb.href = SPONSOR.facebook;
-  else btnFb.style.display = 'none';
+  if (SPONSOR.facebook) {
+    btnFb.style.display = 'inline-flex';
+    btnFb.href = SPONSOR.facebook;
+  } else {
+    btnFb.style.display = 'none';
+  }
 }
-iniciarSponsor();
+aplicarSponsorUI();
 // =========================================================
 
-const API_URL='https://script.google.com/macros/s/AKfycbwkSukpwgNRgEvkDwbCB-k3KBsRevo7KMZDxaV9KeXrTyvHBq1tad5Sou5iKRB4AHGNRg/exec';
 const CIUDAD_FILTRO=new URLSearchParams(location.search).get('ciudad')||'Tres Arroyos';
 document.getElementById('tituloCiudad').innerText='🐾 BuscaPatas '+CIUDAD_FILTRO;
 const map=L.map('map').setView([-38.375,-60.275],13);
@@ -341,26 +368,116 @@ function guardarLocalSeguro(){
   }
 }
 
-async function cargarDeSheet(){
- try{
-  const r=await fetch(API_URL);
-  const d=await r.json();
-  let delSheet=d.map(row=>{
-   let fotosArr=[];
-   if(row.fotos && Array.isArray(row.fotos) && row.fotos.length>0) fotosArr=row.fotos;
-   else if(row.foto) fotosArr=[row.foto];
-   return {id:row.id,tipo:row.tipo,nombre:row.nombre,desc:row.desc,contacto:row.contacto,lat:parseFloat(row.lat),lng:parseFloat(row.lng),foto:row.foto,fotos:fotosArr,iaHash:row.iaHash||{hash:[]},fecha:row.fecha,ciudad:row.ciudad||'Tres Arroyos',encontrado:row.encontrado===true||row.encontrado==='true'||row.encontrado==='TRUE'}
-  }).filter(p=>p.lat);
-  mascotas=delSheet;
-  guardarLocalSeguro();
-  render();
-  document.getElementById('ubiTxt').innerText='✅ '+delSheet.length+' del Sheet';
- }catch(e){
-  render();
-  document.getElementById('ubiTxt').innerText='📦 Local ('+mascotas.length+')';
- }
+async function cargarSponsorDeSupabase() {
+  try {
+    const url = `${SUPABASE_URL}/sponsors?ciudad=eq.${encodeURIComponent(CIUDAD_FILTRO)}&order=id.asc&limit=1`;
+    const r = await fetch(url, { headers: sbHeaders() });
+    if (!r.ok) return;
+    const rows = await r.json();
+    if (rows && rows.length > 0) {
+      const sp = rows[0];
+      SPONSOR = {
+        activo: sp.activo !== false,
+        nombre: sp.nombre || SPONSOR.nombre,
+        descripcion: sp.descripcion || SPONSOR.descripcion,
+        logo: sp.logo_url || SPONSOR.logo,
+        portada: sp.portada_url || SPONSOR.portada,
+        whatsapp: sp.whatsapp || SPONSOR.whatsapp,
+        mensajeWsp: sp.mensaje_wsp || SPONSOR.mensajeWsp,
+        instagram: sp.instagram || SPONSOR.instagram,
+        facebook: sp.facebook || SPONSOR.facebook
+      };
+      aplicarSponsorUI();
+    }
+  } catch (e) {
+    console.log('Usando sponsor local de respaldo', e);
+  }
 }
-cargarDeSheet();
+
+function mapearFilaMascota(row) {
+  let fotosArr = [];
+  if (row.fotos && Array.isArray(row.fotos) && row.fotos.length > 0) fotosArr = row.fotos;
+  else if (row.foto) fotosArr = [row.foto];
+  return {
+    id: row.id,
+    tipo: row.tipo,
+    nombre: row.nombre,
+    desc: row.desc || '',
+    contacto: row.contacto,
+    lat: parseFloat(row.lat),
+    lng: parseFloat(row.lng),
+    foto: row.foto || fotosArr[0] || '',
+    fotos: fotosArr,
+    iaHash: row.ia_hash || row.iaHash || { hash: [] },
+    fecha: row.fecha || Date.now(),
+    ciudad: row.ciudad || 'Tres Arroyos',
+    encontrado: row.encontrado === true || row.encontrado === 'true' || row.encontrado === 'TRUE'
+  };
+}
+
+async function migrarDesdeSheetASupabase() {
+  try {
+    const r = await fetch(SHEET_API_URL);
+    const d = await r.json();
+    const delSheet = d.map(mapearFilaMascota).filter(p => p.lat && p.nombre);
+    if (delSheet.length === 0) return [];
+
+    const payload = delSheet.map(m => ({
+      id: Number(m.id) || Date.now() + Math.floor(Math.random() * 1000),
+      tipo: ['PERDIDO', 'ENCONTRADO', 'ABANDONADO'].includes(m.tipo) ? m.tipo : 'PERDIDO',
+      nombre: m.nombre,
+      desc: m.desc || '',
+      contacto: String(m.contacto || ''),
+      lat: m.lat,
+      lng: m.lng,
+      foto: m.foto || '',
+      fotos: m.fotos || [],
+      ia_hash: m.iaHash || { hash: [] },
+      fecha: Number(m.fecha) || Date.now(),
+      ciudad: m.ciudad || 'Tres Arroyos',
+      encontrado: Boolean(m.encontrado)
+    }));
+
+    await fetch(`${SUPABASE_URL}/mascotas?on_conflict=id`, {
+      method: 'POST',
+      headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify(payload)
+    });
+    return delSheet;
+  } catch (e) {
+    console.log('No se pudo migrar desde Sheet', e);
+    return [];
+  }
+}
+
+async function cargarDeSupabase() {
+  try {
+    const url = `${SUPABASE_URL}/mascotas?ciudad=eq.${encodeURIComponent(CIUDAD_FILTRO)}&order=fecha.asc`;
+    const r = await fetch(url, { headers: sbHeaders() });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    let delDB = d.map(mapearFilaMascota).filter(p => p.lat);
+
+    if (delDB.length === 0) {
+      const migradas = await migrarDesdeSheetASupabase();
+      if (migradas.length > 0) {
+        delDB = migradas.filter(p => p.ciudad === CIUDAD_FILTRO);
+      }
+    }
+
+    mascotas = delDB;
+    guardarLocalSeguro();
+    render();
+    document.getElementById('ubiTxt').innerText = '✅ ' + delDB.length + ' en Supabase';
+  } catch (e) {
+    console.error('Error cargando Supabase:', e);
+    render();
+    document.getElementById('ubiTxt').innerText = '📦 Local (' + mascotas.length + ')';
+  }
+}
+
+cargarSponsorDeSupabase();
+cargarDeSupabase();
 
 if(navigator.geolocation){
   navigator.geolocation.getCurrentPosition(p=>{
@@ -489,13 +606,27 @@ async function guardar(){
     document.getElementById('fNombre').value='';document.getElementById('fDesc').value='';document.getElementById('fContacto').value='';document.getElementById('fFoto').value='';document.getElementById('fotoWrap').style.display='none';
     tempFotos=[];tempHash=null;
     try{
-      await fetch(API_URL,{
-        method:'POST',
-        mode:'no-cors',
-        headers:{'Content-Type':'text/plain;charset=utf-8'},
-        body: JSON.stringify({action:'add', data:nueva})
+      const r = await fetch(`${SUPABASE_URL}/mascotas`, {
+        method: 'POST',
+        headers: sbHeaders({ 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({
+          id: nueva.id,
+          tipo: nueva.tipo,
+          nombre: nueva.nombre,
+          desc: nueva.desc,
+          contacto: nueva.contacto,
+          lat: nueva.lat,
+          lng: nueva.lng,
+          foto: nueva.foto,
+          fotos: nueva.fotos,
+          ia_hash: nueva.iaHash,
+          fecha: nueva.fecha,
+          ciudad: nueva.ciudad,
+          encontrado: false
+        })
       });
-    }catch(e){ console.log('Error al subir al Sheet', e); }
+      if(!r.ok) console.log('Error HTTP Supabase al guardar:', r.status);
+    }catch(e){ console.log('Error al subir a Supabase', e); }
     btn.disabled=false;
     btn.innerText='SUBIR AL MAPA';
     if(!publicacionesMostradasModal.has(nueva.id)){
@@ -613,13 +744,12 @@ window.marcarYaVolvio=async function(){
   cerrarModoFoto();
   alert('¡Qué alegría! Gracias por avisar');
   try{
-    await fetch(API_URL,{
-      method:'POST',
-      mode:'no-cors',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({action:'update', id:m.id, data:m})
+    await fetch(`${SUPABASE_URL}/mascotas?id=eq.${encodeURIComponent(m.id)}`, {
+      method: 'PATCH',
+      headers: sbHeaders({ 'Prefer': 'return=minimal' }),
+      body: JSON.stringify({ encontrado: true })
     });
-  }catch(e){ console.log('Error al actualizar en Sheet', e); }
+  }catch(e){ console.log('Error al actualizar en Supabase', e); }
 }
 
 function buscarSoloConFoto(ev){
