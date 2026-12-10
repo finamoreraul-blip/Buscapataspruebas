@@ -14,11 +14,11 @@ header{background:#111;color:#fff;padding:14px 20px;display:flex;justify-content
 #map{height:44vh;z-index:1;border-bottom:3px solid #111}
 .top{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid #eee}
 .dona{background:#fffbe6;border:2px solid #ffe600;border-radius:16px;padding:16px 14px;margin:12px 16px;text-align:center}
-.dona-btns{display:flex;flex-direction:column;gap:10px;margin:14px 0}
-.btn-donar{display:block;padding:14px;border-radius:12px;text-decoration:none;font-weight:900;font-size:14px;background:#fff;color:#111;border:1.5px solid #ddd;transition:transform 0.1s}
+.dona-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0}
+.btn-donar{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px 10px;border-radius:12px;text-decoration:none;font-weight:900;font-size:13px;background:#fff;color:#111;border:1.5px solid #ddd;transition:transform 0.1s;line-height:1.2}
 .btn-donar:active{transform:scale(0.98)}
-.btn-donar-destacado{background:#ffe600;color:#111;border:3px solid #111;padding:17px;font-size:16px;box-shadow:0 4px 12px rgba(0,0,0,0.12)}
-.btn-donar-heroe{background:#111;color:#ffe600;border:2px solid #111;padding:15px}
+.btn-donar-destacado{background:#ffe600;color:#111;border:3px solid #111;padding:13px 10px;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,0.12)}
+.btn-donar-heroe{background:#111;color:#ffe600;border:2px solid #111;padding:13px 10px}
 .progreso-wrap{margin-top:12px;text-align:left;background:#fff;padding:10px;border-radius:10px;border:1px solid #eee}
 .progreso-bar-bg{width:100%;height:12px;background:#e5e5e5;border-radius:99px;overflow:hidden;margin-top:6px}
 .progreso-bar-fill{width:35%;height:100%;background:#ffe600;border-radius:99px;border-right:2px solid #111}
