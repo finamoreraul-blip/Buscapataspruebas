@@ -370,7 +370,7 @@ function guardarLocalSeguro(){
 
 async function cargarSponsorDeSupabase() {
   try {
-    const url = `${SUPABASE_URL}/sponsors?ciudad=eq.${encodeURIComponent(CIUDAD_FILTRO)}&order=id.asc&limit=1`;
+    const url = `${SUPABASE_URL}/sponsors?order=id.asc&limit=1`;
     const r = await fetch(url, { headers: sbHeaders() });
     if (!r.ok) return;
     const rows = await r.json();
@@ -422,37 +422,42 @@ async function migrarDesdeSheetASupabase() {
     const delSheet = d.map(mapearFilaMascota).filter(p => p.lat && p.nombre);
     if (delSheet.length === 0) return [];
 
-    const payload = delSheet.map(m => ({
-      id: Number(m.id) || Date.now() + Math.floor(Math.random() * 1000),
-      tipo: ['PERDIDO', 'ENCONTRADO', 'ABANDONADO'].includes(m.tipo) ? m.tipo : 'PERDIDO',
-      nombre: m.nombre,
-      desc: m.desc || '',
-      contacto: String(m.contacto || ''),
-      lat: m.lat,
-      lng: m.lng,
-      foto: m.foto || '',
-      fotos: m.fotos || [],
-      ia_hash: m.iaHash || { hash: [] },
-      fecha: Number(m.fecha) || Date.now(),
-      ciudad: m.ciudad || 'Tres Arroyos',
-      encontrado: Boolean(m.encontrado)
-    }));
+    let migradasOk = 0;
+    for (const m of delSheet) {
+      const payload = {
+        id: Number(m.id) || (Date.now() + Math.floor(Math.random() * 100000)),
+        tipo: ['PERDIDO', 'ENCONTRADO', 'ABANDONADO'].includes(m.tipo) ? m.tipo : 'PERDIDO',
+        nombre: m.nombre,
+        desc: m.desc || '',
+        contacto: String(m.contacto || ''),
+        lat: m.lat,
+        lng: m.lng,
+        foto: m.foto || '',
+        fotos: m.fotos || [],
+        ia_hash: m.iaHash || { hash: [] },
+        fecha: Number(m.fecha) || Date.now(),
+        ciudad: m.ciudad || 'Tres Arroyos',
+        encontrado: Boolean(m.encontrado)
+      };
 
-    await fetch(`${SUPABASE_URL}/mascotas?on_conflict=id`, {
-      method: 'POST',
-      headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify(payload)
-    });
+      const resInsert = await fetch(`${SUPABASE_URL}/mascotas?on_conflict=id`, {
+        method: 'POST',
+        headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify(payload)
+      });
+      if (resInsert.ok) migradasOk++;
+    }
+    console.log(`Migradas ${migradasOk} de ${delSheet.length} filas desde el Sheet a Supabase.`);
     return delSheet;
   } catch (e) {
-    console.log('No se pudo migrar desde Sheet', e);
+    console.log('Error migrando desde Sheet:', e);
     return [];
   }
 }
 
 async function cargarDeSupabase() {
   try {
-    const url = `${SUPABASE_URL}/mascotas?ciudad=eq.${encodeURIComponent(CIUDAD_FILTRO)}&order=fecha.asc`;
+    const url = `${SUPABASE_URL}/mascotas?order=fecha.asc`;
     const r = await fetch(url, { headers: sbHeaders() });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
@@ -461,7 +466,7 @@ async function cargarDeSupabase() {
     if (delDB.length === 0) {
       const migradas = await migrarDesdeSheetASupabase();
       if (migradas.length > 0) {
-        delDB = migradas.filter(p => p.ciudad === CIUDAD_FILTRO);
+        delDB = migradas;
       }
     }
 
